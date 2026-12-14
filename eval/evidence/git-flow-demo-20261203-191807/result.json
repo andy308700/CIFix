@@ -1,0 +1,16 @@
+{
+  "original_good_commit": "123924061d286b72fced3f529b6aa11876791a60",
+  "regression_commit": "2916b86519d274dffb7b34b57c4cd7d195f61f5d",
+  "fix_commit": "0c064e866abb7b9f674e7fb853c096a700fa558a",
+  "checks": {
+    "original_ci": "3/3",
+    "regression_ci": "2/3",
+    "baseline_acceptance": "4/6",
+    "candidate_acceptance": "6/6",
+    "independent_holdout": "6/6"
+  },
+  "cloud_evidence_source": "runs/v1-cloud-smoke/discount/three",
+  "new_model_calls": 0,
+  "verified_tree_equals_commit_tree": true,
+  "clean_worktree": true
+}

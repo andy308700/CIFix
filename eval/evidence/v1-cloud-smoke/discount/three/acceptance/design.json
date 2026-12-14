@@ -1,0 +1,19 @@
+{
+  "target": {
+    "subtotal_cents": 2000,
+    "discount_percent": 0,
+    "expected_cents": 2000
+  },
+  "protections": [
+    {
+      "subtotal_cents": 1234,
+      "discount_percent": null,
+      "expected_cents": 1111
+    },
+    {
+      "subtotal_cents": 999,
+      "discount_percent": 7,
+      "expected_cents": 930
+    }
+  ]
+}

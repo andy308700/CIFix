@@ -1,0 +1,23 @@
+{
+  "run_id": "e689ceaebe8847bf8b4e3c9b5b648592",
+  "storage": "mysql",
+  "mode": "single",
+  "case": "rounding",
+  "role_backend": "deepseek_generated_repair",
+  "model": "deepseek-flash",
+  "candidate_origin": "model_generated",
+  "model_calls": 2,
+  "baseline_sha": "afe19e3ff90ca859a86fc09ac2522c9400927837",
+  "baseline_content_sha256": "9db0a3ecea185924b00a9b55a2f724152fdec889f5b96742385618cc7267db27",
+  "elapsed_seconds": 2.141,
+  "tokens": {
+    "prompt_tokens": 332,
+    "completion_tokens": 94
+  },
+  "plan_version": 1,
+  "replans": 0,
+  "docker_image": "cifix-pytest:local",
+  "status": "unresolved",
+  "reason": "role_backend_failed",
+  "detail": "verifier: expected one valid target and two distinct protection examples"
+}

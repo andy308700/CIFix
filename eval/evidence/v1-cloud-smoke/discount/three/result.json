@@ -1,0 +1,24 @@
+{
+  "run_id": "a1a3ad4fbb7d4a5b9cb887d180abdf83",
+  "storage": "mysql",
+  "mode": "three",
+  "case": "discount",
+  "role_backend": "deepseek_generated_repair",
+  "model": "deepseek-flash",
+  "candidate_origin": "model_generated",
+  "model_calls": 3,
+  "baseline_sha": "f90ee485cf00cdeaf55b765bf1278a039cb77f50",
+  "baseline_content_sha256": "3227dcffcb83e28c504f24156207b9683ebabdd12ac1fd2eff35695606d9d660",
+  "elapsed_seconds": 6.555,
+  "tokens": {
+    "prompt_tokens": 647,
+    "completion_tokens": 167
+  },
+  "plan_version": 1,
+  "replans": 0,
+  "docker_image": "cifix-pytest:local",
+  "status": "patch_verified",
+  "repairs": 0,
+  "patch": "attempts/01/patch.diff",
+  "verification": "attempts/01/verification.json"
+}

@@ -1,0 +1,36 @@
+{
+  "status": "test_failed",
+  "exit_code": 1,
+  "tests": [
+    {
+      "name": "test_explicit_zero_keeps_full_price",
+      "status": "passed",
+      "detail": ""
+    },
+    {
+      "name": "test_missing_discount_keeps_default",
+      "status": "passed",
+      "detail": ""
+    },
+    {
+      "name": "test_explicit_discount_is_applied",
+      "status": "failed",
+      "detail": "assert 10000 == 7500\n +  where 10000 = discounted_total(10000, 25)"
+    },
+    {
+      "name": "test_regression",
+      "status": "failed",
+      "detail": "assert 1000 == 800\n +  where 1000 = discounted_total(1000, 20)"
+    },
+    {
+      "name": "test_preserve_1",
+      "status": "passed",
+      "detail": ""
+    },
+    {
+      "name": "test_preserve_2",
+      "status": "failed",
+      "detail": "assert 1001 == 671\n +  where 1001 = discounted_total(1001, 33)"
+    }
+  ]
+}

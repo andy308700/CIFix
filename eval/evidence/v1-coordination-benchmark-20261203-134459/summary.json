@@ -1,0 +1,205 @@
+{
+  "model": "deepseek-flash",
+  "docker_image": "cifix-pytest:local",
+  "cases": [
+    "coordination",
+    "coordination-rounding"
+  ],
+  "modes": [
+    "three",
+    "dynamic",
+    "full"
+  ],
+  "run_count": 6,
+  "planned_runs": 6,
+  "metrics": {
+    "three": {
+      "runs": 2,
+      "first_attempt_success": 1,
+      "final_success": 1,
+      "repair_cases": 2,
+      "new_regressions": 0,
+      "scored_candidates": 2,
+      "false_acceptances": 1,
+      "scored_acceptances": 2,
+      "unscored_candidates": 0,
+      "non_repair_cases": 0,
+      "correct_non_repair_outcomes": 0,
+      "correct_triage_proposals": 2,
+      "model_calls": 6,
+      "prompt_tokens": 1098,
+      "completion_tokens": 347,
+      "elapsed_seconds": 11.978
+    },
+    "dynamic": {
+      "runs": 2,
+      "first_attempt_success": 1,
+      "final_success": 1,
+      "repair_cases": 2,
+      "new_regressions": 0,
+      "scored_candidates": 1,
+      "false_acceptances": 0,
+      "scored_acceptances": 1,
+      "unscored_candidates": 0,
+      "non_repair_cases": 0,
+      "correct_non_repair_outcomes": 0,
+      "correct_triage_proposals": 1,
+      "model_calls": 5,
+      "prompt_tokens": 906,
+      "completion_tokens": 253,
+      "elapsed_seconds": 11.793
+    },
+    "full": {
+      "runs": 2,
+      "first_attempt_success": 1,
+      "final_success": 1,
+      "repair_cases": 2,
+      "new_regressions": 0,
+      "scored_candidates": 1,
+      "false_acceptances": 0,
+      "scored_acceptances": 1,
+      "unscored_candidates": 0,
+      "non_repair_cases": 0,
+      "correct_non_repair_outcomes": 0,
+      "correct_triage_proposals": 1,
+      "model_calls": 4,
+      "prompt_tokens": 698,
+      "completion_tokens": 165,
+      "elapsed_seconds": 6.506
+    }
+  },
+  "runs": [
+    {
+      "case": "coordination",
+      "mode": "three",
+      "run_id": "6104e987d3294547b503318f249d7ab9",
+      "run_path": "coordination/three",
+      "status": "patch_verified",
+      "expected_status": "patch_verified",
+      "first_passed": true,
+      "triage": "repair",
+      "expected_triage": "repair",
+      "holdout": "holdout_passed",
+      "regressions": [],
+      "produced_patch": true,
+      "reason": null,
+      "detail": null,
+      "model_calls": 3,
+      "tokens": {
+        "prompt_tokens": 519,
+        "completion_tokens": 161
+      },
+      "elapsed_seconds": 6.001
+    },
+    {
+      "case": "coordination",
+      "mode": "dynamic",
+      "run_id": "385e661f5932495689bc9e4ffb6c357b",
+      "run_path": "coordination/dynamic",
+      "status": "patch_verified",
+      "expected_status": "patch_verified",
+      "first_passed": true,
+      "triage": "repair",
+      "expected_triage": "repair",
+      "holdout": "holdout_passed",
+      "regressions": [],
+      "produced_patch": true,
+      "reason": null,
+      "detail": null,
+      "model_calls": 3,
+      "tokens": {
+        "prompt_tokens": 561,
+        "completion_tokens": 161
+      },
+      "elapsed_seconds": 8.521
+    },
+    {
+      "case": "coordination",
+      "mode": "full",
+      "run_id": "eb8151f08aa8497aabdd77354e05c09f",
+      "run_path": "coordination/full",
+      "status": "manual_review",
+      "expected_status": "patch_verified",
+      "first_passed": false,
+      "triage": "retry",
+      "expected_triage": "repair",
+      "holdout": null,
+      "regressions": [],
+      "produced_patch": false,
+      "reason": "triage_disagreed",
+      "detail": null,
+      "model_calls": 1,
+      "tokens": {
+        "prompt_tokens": 95,
+        "completion_tokens": 7
+      },
+      "elapsed_seconds": 1.296
+    },
+    {
+      "case": "coordination-rounding",
+      "mode": "three",
+      "run_id": "e7ea0cd479134c81a6a0d570140d6116",
+      "run_path": "coordination-rounding/three",
+      "status": "patch_verified",
+      "expected_status": "patch_verified",
+      "first_passed": false,
+      "triage": "repair",
+      "expected_triage": "repair",
+      "holdout": "holdout_failed",
+      "regressions": [],
+      "produced_patch": true,
+      "reason": null,
+      "detail": null,
+      "model_calls": 3,
+      "tokens": {
+        "prompt_tokens": 579,
+        "completion_tokens": 186
+      },
+      "elapsed_seconds": 5.977
+    },
+    {
+      "case": "coordination-rounding",
+      "mode": "dynamic",
+      "run_id": "d6045bc88ac3470fa97a16d6c67d864a",
+      "run_path": "coordination-rounding/dynamic",
+      "status": "unresolved",
+      "expected_status": "patch_verified",
+      "first_passed": false,
+      "triage": "manual",
+      "expected_triage": "repair",
+      "holdout": null,
+      "regressions": [],
+      "produced_patch": false,
+      "reason": "role_backend_failed",
+      "detail": "verifier: expected one valid target and two distinct protection examples",
+      "model_calls": 2,
+      "tokens": {
+        "prompt_tokens": 345,
+        "completion_tokens": 92
+      },
+      "elapsed_seconds": 3.272
+    },
+    {
+      "case": "coordination-rounding",
+      "mode": "full",
+      "run_id": "ed6c94eb7da04086bbdc868a05a72b80",
+      "run_path": "coordination-rounding/full",
+      "status": "patch_verified",
+      "expected_status": "patch_verified",
+      "first_passed": true,
+      "triage": "repair",
+      "expected_triage": "repair",
+      "holdout": "holdout_passed",
+      "regressions": [],
+      "produced_patch": true,
+      "reason": null,
+      "detail": null,
+      "model_calls": 3,
+      "tokens": {
+        "prompt_tokens": 603,
+        "completion_tokens": 158
+      },
+      "elapsed_seconds": 5.21
+    }
+  ]
+}

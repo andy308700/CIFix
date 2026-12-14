@@ -1,0 +1,3 @@
+0c064e8 fix: preserve explicitly supplied zero discount
+2916b86 refactor: simplify discount default handling
+1239240 feat: implement discount calculation

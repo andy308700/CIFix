@@ -1,0 +1,36 @@
+{
+  "status": "passed",
+  "exit_code": 0,
+  "tests": [
+    {
+      "name": "test_explicit_zero_keeps_full_price",
+      "status": "passed",
+      "detail": ""
+    },
+    {
+      "name": "test_missing_discount_keeps_default",
+      "status": "passed",
+      "detail": ""
+    },
+    {
+      "name": "test_explicit_discount_is_applied",
+      "status": "passed",
+      "detail": ""
+    },
+    {
+      "name": "test_regression",
+      "status": "passed",
+      "detail": ""
+    },
+    {
+      "name": "test_preserve_1",
+      "status": "passed",
+      "detail": ""
+    },
+    {
+      "name": "test_preserve_2",
+      "status": "passed",
+      "detail": ""
+    }
+  ]
+}

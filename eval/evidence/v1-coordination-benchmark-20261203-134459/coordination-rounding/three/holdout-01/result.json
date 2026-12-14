@@ -1,0 +1,78 @@
+{
+  "status": "holdout_failed",
+  "candidate": "attempts/01/patch.diff",
+  "candidate_origin": "model_generated",
+  "regressions": [],
+  "baseline": {
+    "status": "test_failed",
+    "exit_code": 1,
+    "tests": [
+      {
+        "name": "test_discount_holdout[345-0-345]",
+        "status": "passed",
+        "detail": ""
+      },
+      {
+        "name": "test_discount_holdout[399-None-360]",
+        "status": "failed",
+        "detail": "assert 359 == 360\n +  where 359 = discounted_total(399, None)"
+      },
+      {
+        "name": "test_discount_holdout[399-15-340]",
+        "status": "failed",
+        "detail": "assert 339 == 340\n +  where 339 = discounted_total(399, 15)"
+      },
+      {
+        "name": "test_discount_holdout[1999-100-0]",
+        "status": "passed",
+        "detail": ""
+      },
+      {
+        "name": "test_discount_holdout[0-None-0]",
+        "status": "passed",
+        "detail": ""
+      },
+      {
+        "name": "test_discount_holdout[1-99-1]",
+        "status": "failed",
+        "detail": "assert 0 == 1\n +  where 0 = discounted_total(1, 99)"
+      }
+    ]
+  },
+  "report": {
+    "status": "test_failed",
+    "exit_code": 1,
+    "tests": [
+      {
+        "name": "test_discount_holdout[345-0-345]",
+        "status": "passed",
+        "detail": ""
+      },
+      {
+        "name": "test_discount_holdout[399-None-360]",
+        "status": "failed",
+        "detail": "assert 359 == 360\n +  where 359 = discounted_total(399, None)"
+      },
+      {
+        "name": "test_discount_holdout[399-15-340]",
+        "status": "failed",
+        "detail": "assert 339 == 340\n +  where 339 = discounted_total(399, 15)"
+      },
+      {
+        "name": "test_discount_holdout[1999-100-0]",
+        "status": "passed",
+        "detail": ""
+      },
+      {
+        "name": "test_discount_holdout[0-None-0]",
+        "status": "passed",
+        "detail": ""
+      },
+      {
+        "name": "test_discount_holdout[1-99-1]",
+        "status": "failed",
+        "detail": "assert 0 == 1\n +  where 0 = discounted_total(1, 99)"
+      }
+    ]
+  }
+}

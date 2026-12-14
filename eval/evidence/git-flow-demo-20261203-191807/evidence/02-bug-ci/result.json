@@ -1,0 +1,21 @@
+{
+  "status": "test_failed",
+  "exit_code": 1,
+  "tests": [
+    {
+      "name": "test_explicit_zero_keeps_full_price",
+      "status": "failed",
+      "detail": "assert 9000 == 10000\n +  where 9000 = discounted_total(10000, 0)"
+    },
+    {
+      "name": "test_missing_discount_keeps_default",
+      "status": "passed",
+      "detail": ""
+    },
+    {
+      "name": "test_explicit_discount_is_applied",
+      "status": "passed",
+      "detail": ""
+    }
+  ]
+}
