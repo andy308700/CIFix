@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from .cases import DISCOUNT_CASES, UNCLEAR_CASES
+from .cases import BENCHMARK_CASES, DISCOUNT_CASES, UNCLEAR_CASES
 from .roles import DeepSeekRoles
 from .scoring import score_discount
 from .storage import MySQLStore
@@ -33,6 +33,41 @@ def summarize(rows: list[dict]) -> dict:
         "prompt_tokens": sum(row["tokens"]["prompt_tokens"] for row in rows),
         "completion_tokens": sum(row["tokens"]["completion_tokens"] for row in rows),
         "elapsed_seconds": round(sum(row["elapsed_seconds"] for row in rows), 3),
+    }
+
+
+def check_release(summary: dict, mode: str) -> dict:
+    rows = [row for row in summary["runs"] if row["mode"] == mode]
+    by_case = {row["case"]: row for row in rows}
+    expected_cases = set(BENCHMARK_CASES)
+    missing = sorted(expected_cases - by_case.keys())
+    unexpected = sorted(by_case.keys() - expected_cases)
+    if missing or unexpected or len(rows) != len(by_case):
+        return {"status": "acceptance_incomplete", "mode": mode, "missing_cases": missing,
+                "unexpected_cases": unexpected, "duplicate_rows": len(rows) - len(by_case)}
+
+    repairs = [row for row in rows if row["case"] in DISCOUNT_CASES]
+    other_cases = [row for row in rows if row["case"] not in DISCOUNT_CASES]
+    failed_repairs = [
+        row["case"] for row in repairs
+        if row["status"] != "patch_verified" or not row["produced_patch"] or row["holdout"] != "holdout_passed"
+    ]
+    incorrect_dispositions = [
+        row["case"] for row in other_cases
+        if row["status"] != ("retry_recovered" if row["case"] == "environment-recovery" else "manual_review")
+        or row["produced_patch"]
+    ]
+    regressions = [row["case"] for row in rows if row["regressions"]]
+    return {
+        "status": "acceptance_failed" if failed_repairs or incorrect_dispositions or regressions else "acceptance_passed",
+        "mode": mode,
+        "verified_repairs": len(repairs) - len(failed_repairs),
+        "repair_cases": len(repairs),
+        "correct_dispositions": len(other_cases) - len(incorrect_dispositions),
+        "non_repair_cases": len(other_cases),
+        "failed_repairs": failed_repairs,
+        "incorrect_dispositions": incorrect_dispositions,
+        "regressions": regressions,
     }
 
 

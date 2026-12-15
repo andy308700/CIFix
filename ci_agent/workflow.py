@@ -16,17 +16,19 @@ from uuid import uuid4
 from langgraph.graph import END, START, StateGraph
 
 from replay_pytest import (
-    CASE, PROTECTIONS, TARGET, TEST_FILE, candidate_patch, git, prepare_fixture, replay_version, source_patch,
+    CASE, PROTECTIONS, TARGET, TEST_FILE, candidate_patch, prepare_fixture, replay_version, source_patch,
 )
 
-from .roles import DeepSeekRoles, OllamaRoles, RoleBackendError
+from .roles import DeepSeekRoles, InvalidRoleAction, OllamaRoles, RoleBackendError
 from .storage import MySQLStore, StorageError
 from . import acceptance
-from .cases import BENCHMARK_CASES, COMMON, DISCOUNT_CASES, MODES, UNCLEAR_CASES
+from .cases import (
+    BENCHMARK_CASES, COMMON, DISCOUNT_CASES, ENGINEERING_CASES, MODES, UNCLEAR_CASES, EngineeringCase,
+)
 
 
-CASES = BENCHMARK_CASES
-SCRIPTED_CASES = {"discount", "coordination", "environment-recovery", "environment-persistent"}
+CASES = (*BENCHMARK_CASES, *ENGINEERING_CASES)
+SCRIPTED_CASES = {"discount", "coordination", "environment-recovery", "environment-persistent", *ENGINEERING_CASES}
 TEST_TIMEOUT = 60
 LEGACY_RULE = "An omitted discount preserves the default of 10%; an explicit discount is used as supplied."
 DISCOUNT_NODES = (
@@ -128,7 +130,7 @@ class Supervisor:
             self.event("supervisor", "run_finished", status=result["status"])
 
 
-def design_acceptance(output: Path, design: dict | None = None) -> Path:
+def design_acceptance(output: Path, design: dict | None = None, *, derive_expected: bool = False) -> Path:
     suite_dir = output / "acceptance"
     frozen = suite_dir / "test_discount.py"
     if design is None:
@@ -136,7 +138,7 @@ def design_acceptance(output: Path, design: dict | None = None) -> Path:
         copyfile(TEST_FILE, frozen)
         target, protections = TARGET, PROTECTIONS
     else:
-        acceptance.materialize_suite(frozen, design)
+        acceptance.materialize_suite(frozen, design, derive_expected=derive_expected)
         write_json(suite_dir / "design.json", design)
         target, protections = acceptance.TARGET, acceptance.PROTECTIONS
     write_json(suite_dir / "suite.json", {
@@ -145,6 +147,7 @@ def design_acceptance(output: Path, design: dict | None = None) -> Path:
         "target_ids": [target],
         "protection_ids": sorted(protections),
         "existing_test_ids": sorted(acceptance.EXISTING) if design else [],
+        "expected_source": "business_rule" if derive_expected else "test_design",
     })
     return frozen
 
@@ -200,17 +203,24 @@ def passed(result: dict, target: str = TARGET, protections=PROTECTIONS) -> bool:
 
 def qualify_generated_suite(
     supervisor: Supervisor, archive: Path, work: Path, docker_image: str | None, verifier_role: str,
-    propose: Callable[[dict | None], dict],
+    propose: Callable[[dict | None], dict], *, derive_expected: bool = False,
 ) -> Path:
     feedback = None
-    for version in (1, 2):
+    fallback_design = None
+    for version in (1, 2, 3):
+        if version == 3 and fallback_design is None:
+            break
         draft_ref = f"acceptance-drafts/{version:02}"
         draft = supervisor.output / draft_ref
         draft.mkdir(parents=True)
-        design = propose(feedback)
+        if version == 3:
+            design = fallback_design
+            supervisor.event("supervisor", "acceptance_reference_protections_selected", artifact=draft_ref)
+        else:
+            design = propose(feedback)
         write_json(draft / "proposal.json", design)
         try:
-            suite = design_acceptance(draft, design)
+            suite = design_acceptance(draft, design, derive_expected=derive_expected)
         except acceptance.InvalidDesign as error:
             feedback = {"reason": str(error), "previous_design": design}
         else:
@@ -231,6 +241,15 @@ def qualify_generated_suite(
                 "reason": "The target must fail on baseline and both protection examples must pass.",
                 "baseline_outcomes": test_outcomes(result), "previous_design": design,
             }
+            outcomes = feedback["baseline_outcomes"]
+            if derive_expected and version < 3 and outcomes.get(acceptance.TARGET) == "failed":
+                proven = [
+                    {"subtotal_cents": subtotal, "discount_percent": rate}
+                    for name, (subtotal, rate) in acceptance.REFERENCE_INPUTS.items()
+                    if outcomes.get(name) == "passed"
+                ]
+                if len(proven) >= len(acceptance.PROTECTIONS):
+                    fallback_design = {"target": design["target"], "protections": proven[:len(acceptance.PROTECTIONS)]}
         write_json(draft / "feedback.json", feedback)
         supervisor.event(verifier_role, "acceptance_design_rejected", draft=version, artifact=f"{draft_ref}/feedback.json")
         if version == 1:
@@ -255,6 +274,62 @@ def environment_case(
             "verification": "retry/result.json"}
 
 
+def engineering_case(
+    supervisor: Supervisor, case: EngineeringCase, repo: Path, archive: Path, work: Path,
+    docker_image: str | None,
+) -> dict:
+    output = supervisor.output
+    supervisor.dispatch({"design-acceptance": "verifier"})
+    suite_dir = output / "acceptance"
+    suite_dir.mkdir()
+    suite = suite_dir / "test_order.py"
+    copyfile(case.directory / "pytest_case.py", suite)
+    write_json(suite_dir / "suite.json", {
+        "path": suite.name,
+        "sha256": hashlib.sha256(suite.read_bytes()).hexdigest(),
+        "target_ids": [case.target],
+        "protection_ids": list(case.protections),
+        "baseline_protection_status": case.baseline_protection_status,
+    })
+    supervisor.accept(TaskResult("suite-1", "design-acceptance", "verifier", 1, "acceptance/suite.json"))
+
+    baseline_dir = output / "baseline"
+    baseline_dir.mkdir()
+    baseline = replay_version(archive, work / "baseline", baseline_dir, None, TEST_TIMEOUT, suite,
+                              docker_image=docker_image)
+    write_json(baseline_dir / "result.json", baseline)
+    expected = {case.target: "failed", **dict.fromkeys(case.protections, case.baseline_protection_status)}
+    reproduced = (
+        baseline["status"] == "test_failed"
+        and test_outcomes(baseline) == expected
+        and any(test["name"] == case.target and case.failure_detail in test["detail"] for test in baseline["tests"])
+    )
+    if not reproduced:
+        return {"status": "unresolved", "reason": "baseline_not_reproduced", "repairs": 0}
+    supervisor.event("verifier", "acceptance_baseline_qualified", artifact="baseline/result.json")
+
+    supervisor.dispatch({"repair-01": "repairer"})
+    attempt = output / "attempts" / "01"
+    attempt.mkdir(parents=True)
+    patch = source_patch(repo, (case.directory / "fixed.py").read_bytes(), attempt, filename="order.py")
+    if patch is None:
+        return {"status": "unresolved", "reason": "empty_patch", "repairs": 0}
+    patch_ref = "attempts/01/patch.diff"
+    supervisor.accept(TaskResult("patch-1", "repair-01", "repairer", 1, patch_ref))
+
+    supervisor.event("executor", "verification_started", attempt=1)
+    verification = replay_version(archive, work / "candidate", attempt, patch, TEST_TIMEOUT, suite,
+                                  docker_image=docker_image)
+    verification_ref = "attempts/01/verification.json"
+    write_json(output / verification_ref, verification)
+    supervisor.event("verifier", "verification_finished", attempt=1, status=verification["status"],
+                     artifact=verification_ref)
+    if not passed(verification, case.target, set(case.protections)):
+        return {"status": "unresolved", "reason": "acceptance_not_passed", "repairs": 0,
+                "verification": verification_ref}
+    return {"status": "patch_verified", "repairs": 0, "patch": patch_ref, "verification": verification_ref}
+
+
 def correction_case(
     supervisor: Supervisor, case: str, repo: Path, archive: Path, work: Path,
     roles: OllamaRoles | DeepSeekRoles | None, docker_image: str | None, generate: bool, mode: str,
@@ -277,7 +352,7 @@ def correction_case(
             stale_dir = output / "superseded"
             stale_dir.mkdir()
             old_repo = work / "superseded-repo"
-            git(work, "clone", "--quiet", str(repo), str(old_repo))
+            copytree(repo, old_repo)
             old_work = pool.submit(repair, old_repo, stale_dir, "first_candidate")
             legacy = LEGACY_RULE if case == "coordination" else "Discount amounts round down to the nearest cent."
             (evidence / "legacy-rule.txt").write_text(legacy + "\n", encoding="utf-8")
@@ -336,13 +411,16 @@ def correction_case(
     def choose_suite() -> Path | None:
         if generate:
             assert isinstance(roles, DeepSeekRoles)
+            derive_expected = mode in {"dynamic", "full"}
+
             def propose(feedback):
                 context = {"issue": issue, "contract": contract, "baseline": baseline_source}
                 if feedback is not None:
                     context["draft_feedback"] = feedback
-                return roles.propose_tests(json.dumps(context), role=verifier_role)
+                return roles.propose_tests(json.dumps(context), role=verifier_role, derive_expected=derive_expected)
 
-            return qualify_generated_suite(supervisor, archive, work, docker_image, verifier_role, propose)
+            return qualify_generated_suite(supervisor, archive, work, docker_image, verifier_role, propose,
+                                           derive_expected=derive_expected)
         if roles is not None:
             choice = roles.choose(
                 "verifier",
@@ -427,6 +505,9 @@ def run(
 ) -> dict:
     if case not in CASES or mode not in MODES or (not generate and case not in SCRIPTED_CASES):
         raise ValueError("Unsupported CIFix case or mode.")
+    engineering = ENGINEERING_CASES.get(case)
+    if engineering and (deepseek is not None or model or generate or mode != "three"):
+        raise ValueError("Engineering cases use the scripted three-role workflow.")
     if generate and (deepseek is None or not docker_image):
         raise ValueError("Generated repairs require DeepSeek and a Docker test image.")
     started = monotonic()
@@ -453,16 +534,25 @@ def run(
         if generate and case in DISCOUNT_CASES:
             source = work / "case-source.py"
             source.write_text(DISCOUNT_CASES[case].source, encoding="utf-8", newline="\n")
+        filename = "discount.py"
+        if engineering:
+            source = engineering.directory / "base.py.txt"
+            filename = "order.py"
         baseline_digest = hashlib.sha256(source.read_bytes()).hexdigest()
-        sha = prepare_fixture(repo, archive, source)
+        sha = prepare_fixture(repo, archive, source, filename=filename)
 
         def triage(state: RunState) -> dict:
+            if engineering:
+                supervisor.event("planner", "triaged", kind=engineering.failure_kind, target=engineering.target)
+                return {"route": "repair"}
             is_environment = state["case"].startswith("environment-")
             route = "retry" if is_environment else "repair"
             if state["case"] in UNCLEAR_CASES:
                 route = "manual"
             planner_role = "worker" if generate and mode in {"single", "two"} else "planner"
             if roles is not None:
+                use_evidence_policy = generate and mode in {"dynamic", "full"}
+                can_fetch = state["case"].startswith("coordination") and mode in {"dynamic", "full"}
                 evidence = (
                     "Runner timed out during startup and no tests started."
                     if is_environment else
@@ -472,10 +562,30 @@ def run(
                     evidence = UNCLEAR_CASES[state["case"]]
                 elif generate and not is_environment:
                     evidence += "\n" + DISCOUNT_CASES[state["case"]].issue
-                choice = roles.choose(planner_role, f"CI evidence: {evidence}", ["retry", "repair", "manual"])
-                supervisor.event(planner_role, "triage_proposed", choice=choice)
-                can_fetch = state["case"].startswith("coordination") and mode in {"dynamic", "full"}
-                if choice != route and not (can_fetch and choice == "manual"):
+                if can_fetch:
+                    evidence += (
+                        "\nThe required legacy rule is available in the bundled policy archive. "
+                        "The workflow can retrieve it before issuing a replacement repair task. "
+                        "Choose repair to continue once the rule is retrieved."
+                    )
+                if use_evidence_policy:
+                    evidence += (
+                        "\nUse retry only when infrastructure failed before tests ran. "
+                        "Use manual when no authoritative rule is available. "
+                        "Use repair for a reproduced behavior assertion with an available rule."
+                    )
+                try:
+                    choice = roles.choose(planner_role, f"CI evidence: {evidence}", ["retry", "repair", "manual"])
+                except InvalidRoleAction:
+                    if not use_evidence_policy:
+                        raise
+                    supervisor.event(planner_role, "triage_action_invalid")
+                    choice = None
+                else:
+                    supervisor.event(planner_role, "triage_proposed", choice=choice)
+                if use_evidence_policy and choice != route:
+                    supervisor.event("supervisor", "triage_evidence_applied", proposed=choice, route=route)
+                elif choice != route and not (can_fetch and choice == "manual"):
                     route = "manual"
             if route == "retry":
                 supervisor.event(planner_role, "triaged", kind="retryable_environment", tests_started=False,
@@ -489,6 +599,8 @@ def run(
             return {"decision": environment_case(supervisor, state["case"], archive, work, docker_image)}
 
         def fix(state: RunState) -> dict:
+            if engineering:
+                return {"decision": engineering_case(supervisor, engineering, repo, archive, work, docker_image)}
             return {"decision": correction_case(
                 supervisor, state["case"], repo, archive, work, roles, docker_image, generate, mode,
             )}

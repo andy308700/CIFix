@@ -28,16 +28,18 @@ def git(directory: Path, *args: str, check: bool = True) -> subprocess.Completed
     )
 
 
-def prepare_fixture(repo: Path, archive: Path, source: Path = CASE / "base.py") -> str:
+def prepare_fixture(
+    repo: Path, archive: Path, source: Path = CASE / "base.py", *, filename: str = "discount.py",
+) -> str:
     repo.mkdir()
     git(repo, "init", "--quiet", "--template=")
     git(repo, "config", "--local", "core.autocrlf", "false")
     git(repo, "config", "--local", "core.hooksPath", str(repo / ".git" / "disabled-hooks"))
-    (repo / "discount.py").write_bytes(source.read_bytes())
-    git(repo, "add", "--", "discount.py")
+    (repo / filename).write_bytes(source.read_bytes())
+    git(repo, "add", "--", filename)
     git(
         repo, "-c", "user.name=CIFix Fixture", "-c", "user.email=fixture@example.invalid",
-        "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Add discount fixture",
+        "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", f"Add {Path(filename).stem} fixture",
     )
     sha = git(repo, "rev-parse", "HEAD").stdout.strip()
     git(repo, "archive", "--format=zip", f"--output={archive}", sha)
@@ -50,9 +52,9 @@ def candidate_patch(repo: Path, version: str, output: Path) -> Path | None:
     return source_patch(repo, (CASE / f"{version}.py").read_bytes(), output)
 
 
-def source_patch(repo: Path, source: bytes, output: Path) -> Path | None:
-    (repo / "discount.py").write_bytes(source)
-    diff = git(repo, "diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", "discount.py").stdout
+def source_patch(repo: Path, source: bytes, output: Path, *, filename: str = "discount.py") -> Path | None:
+    (repo / filename).write_bytes(source)
+    diff = git(repo, "diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", filename).stdout
     if not diff:
         return None
     patch = output / "patch.diff"

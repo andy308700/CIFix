@@ -5,7 +5,7 @@ import pytest
 
 from ci_agent import workflow
 from ci_agent.cases import HEADER
-from ci_agent.roles import DeepSeekRoles
+from ci_agent.roles import DeepSeekRoles, InvalidRoleAction
 
 
 FIXED = HEADER + (
@@ -85,7 +85,10 @@ def test_invalid_design_stops_after_one_revision(tmp_path, monkeypatch, sandbox,
     assert not list(output.glob("attempts/*/patch.diff"))
 
 
-def test_rounding_counterexample_is_caught_in_ordinary_acceptance(tmp_path, monkeypatch, sandbox, roles):
+@pytest.mark.parametrize(("mode", "planned_action"), (("three", "repair"), ("dynamic", "retry"), ("dynamic", None)))
+def test_rounding_counterexample_is_caught_in_ordinary_acceptance(
+    tmp_path, monkeypatch, sandbox, roles, mode, planned_action,
+):
     output = tmp_path / "run"
     design = {"target": example(115, 15, 98), "protections": [example(200, None, 180), example(200, 0, 200)]}
     wrong = HEADER + (
@@ -103,8 +106,26 @@ def test_rounding_counterexample_is_caught_in_ordinary_acceptance(tmp_path, monk
         assert failures == {"test_fractional_discount_rounds_down"}
         return FIXED
 
+    def plan(_role, evidence, _choices):
+        assert ("bundled policy archive" in evidence) == (mode == "dynamic")
+        if planned_action is None:
+            raise InvalidRoleAction("Unexpected action")
+        return planned_action
+
+    if mode == "dynamic":
+        design["target"] = [{"input": example(115, 15, 999)}]
+        design["protections"] = [example(99, None, 90), example(13, 10, 12)]
+
+    monkeypatch.setattr(roles, "choose", plan)
     monkeypatch.setattr(roles, "propose_tests", lambda *_args, **_kwargs: design)
     monkeypatch.setattr(roles, "propose_source", repair)
-    result = workflow.run("coordination-rounding", output, docker_image=sandbox, deepseek=roles, generate=True)
+    result = workflow.run("coordination-rounding", output, docker_image=sandbox, deepseek=roles,
+                          generate=True, mode=mode)
     assert result["status"] == "patch_verified" and result["repairs"] == 1
-    assert result["acceptance_revisions"] == 0
+    assert result["acceptance_revisions"] == (1 if mode == "dynamic" else 0)
+    if mode == "dynamic":
+        assert result["replans"] == 1
+        trace = [event["action"] for event in events(output)]
+        assert "triage_evidence_applied" in trace
+        assert "acceptance_reference_protections_selected" in trace
+        assert trace.index("evidence_returned") < trace.index("acceptance_baseline_qualified")

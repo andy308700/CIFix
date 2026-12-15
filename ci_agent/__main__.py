@@ -5,8 +5,8 @@ import sys
 from getpass import getpass
 from pathlib import Path
 
-from .cases import MODES
-from .evaluation import evaluate
+from .cases import BENCHMARK_CASES, ENGINEERING_CASES, MODES
+from .evaluation import check_release, evaluate
 from .roles import DeepSeekRoles
 from .scoring import score_discount
 from .storage import MySQLStore, StorageError
@@ -71,13 +71,18 @@ def main() -> int:
     evaluation.add_argument("--output", type=Path, required=True)
     evaluation.add_argument("--docker-image", required=True)
     evaluation.add_argument("--model", default="deepseek-flash")
-    evaluation.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
+    evaluation.add_argument("--cases", nargs="+", choices=BENCHMARK_CASES, default=list(BENCHMARK_CASES))
     evaluation.add_argument("--modes", nargs="+", choices=MODES, default=["single", "two", "three"])
     evaluation.add_argument("--mysql", action="store_true", help="Persist all evaluated runs in CIFix MySQL")
+    acceptance_check = commands.add_parser("accept", help="Check the release criteria against a full evaluation")
+    acceptance_check.add_argument("--summary", type=Path, required=True)
+    acceptance_check.add_argument("--mode", choices=("three", "dynamic", "full"), default="dynamic")
     args = parser.parse_args()
     try:
         if args.command == "run":
             cloud = None
+            if args.case in ENGINEERING_CASES and (args.deepseek or args.ollama_model or args.generate or args.mode != "three"):
+                parser.error("Engineering cases use the scripted three-role workflow.")
             if args.generate and (not args.deepseek or not args.docker_image):
                 parser.error("--generate requires --deepseek and --docker-image")
             if args.deepseek:
@@ -88,6 +93,8 @@ def main() -> int:
         elif args.command == "eval":
             result = evaluate(args.output.resolve(), cases=args.cases, modes=args.modes, model=args.model,
                               key=deepseek_key(), image=args.docker_image, store=open_mysql(args.mysql))
+        elif args.command == "accept":
+            result = check_release(json.loads(args.summary.read_text(encoding="utf-8")), args.mode)
         elif args.command == "score":
             result = score_discount(args.output.resolve(), args.docker_image)
         elif args.run_id:
@@ -104,7 +111,9 @@ def main() -> int:
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if args.command == "inspect":
         return 0
-    return 0 if result["status"] in {"patch_verified", "retry_recovered", "holdout_passed", "evaluation_finished"} else 1
+    return 0 if result["status"] in {
+        "patch_verified", "retry_recovered", "holdout_passed", "evaluation_finished", "acceptance_passed",
+    } else 1
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from pathlib import Path
 
 from replay_pytest import CASE
 
@@ -55,3 +56,35 @@ UNCLEAR_CASES = {
 }
 MODES = ("single", "two", "three", "dynamic", "full")
 BENCHMARK_CASES = (*DISCOUNT_CASES, "environment-recovery", "environment-persistent", *UNCLEAR_CASES)
+
+
+@dataclass(frozen=True)
+class EngineeringCase:
+    folder: str
+    failure_kind: str
+    target: str
+    protections: tuple[str, ...]
+    baseline_protection_status: str = "passed"
+    failure_detail: str = ""
+
+    @property
+    def directory(self) -> Path:
+        return CASE.parent / self.folder
+
+
+ENGINEERING_CASES = {
+    "invoice-syntax": EngineeringCase(
+        "invoice_syntax", "syntax_error", "test_invoice_compiles",
+        ("test_invoice_adds_shipping", "test_invoice_with_free_shipping"),
+        baseline_protection_status="skipped", failure_detail="SyntaxError",
+    ),
+    "shipping-threshold": EngineeringCase(
+        "shipping_threshold", "logic_error", "test_free_shipping_starts_at_threshold",
+        ("test_shipping_fee_below_threshold", "test_free_shipping_above_threshold"),
+    ),
+    "empty-basket": EngineeringCase(
+        "empty_basket", "runtime_error", "test_empty_basket_average_is_zero",
+        ("test_single_item_retains_price", "test_average_rounds_down_to_a_cent"),
+        failure_detail="ZeroDivisionError",
+    ),
+}

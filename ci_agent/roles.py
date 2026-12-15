@@ -8,6 +8,10 @@ class RoleBackendError(RuntimeError):
     pass
 
 
+class InvalidRoleAction(RoleBackendError):
+    pass
+
+
 class OllamaRoles:
     """Let a local model choose amongst approved actions for the bundled fixture."""
 
@@ -65,7 +69,7 @@ class DeepSeekRoles:
                        'Return only a JSON object such as {"choice": "<action>"}.')
         choice = self.request_json(role, task, instruction, max_tokens=128).get("choice")
         if choice not in choices:
-            raise RoleBackendError(f"{role}: DeepSeek returned an invalid action")
+            raise InvalidRoleAction(f"{role}: DeepSeek returned an invalid action")
         return choice
 
     def propose_source(self, task: str, role: str = "repairer") -> str:
@@ -80,13 +84,22 @@ class DeepSeekRoles:
             raise RoleBackendError("repairer: DeepSeek did not return replacement source")
         return source
 
-    def propose_tests(self, task: str, role: str = "verifier") -> dict:
+    def propose_tests(self, task: str, role: str = "verifier", *, derive_expected: bool = False) -> dict:
         instruction = (
             "Design independent regression tests from the issue and the original code. "
             "Return one JSON object with target and protections (exactly two items). Each example has "
-            "subtotal_cents, discount_percent (integer or null) and expected_cents. The target must "
-            "fail the original code; both protections must already pass. Use distinct inputs."
+            "subtotal_cents and discount_percent (integer or null). The target value is one object, "
+            "and protections is a two-item array. The target must fail the original code; both "
+            "protections must already pass. Use distinct inputs."
         )
+        if not derive_expected:
+            instruction += " Include integer expected_cents for each example."
+        else:
+            instruction += (
+                ' Use this exact field layout: {"target":{"subtotal_cents":500,"discount_percent":0},'
+                '"protections":[{"subtotal_cents":500,"discount_percent":null},'
+                '{"subtotal_cents":500,"discount_percent":25}]}. Replace the example inputs as needed.'
+            )
         return self.request_json(role, task, instruction, max_tokens=384)
 
     def request_json(self, role: str, task: str, instruction: str, *, max_tokens: int) -> dict:
